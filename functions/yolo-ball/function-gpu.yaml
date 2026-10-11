@@ -1,0 +1,59 @@
+metadata:
+  name: pytorch-ultralytics-yolo26x-ball
+  namespace: cvat
+  annotations:
+    name: YOLO26x Ball + Person (tiled)
+    type: detector
+    spec: |
+      [
+        { "id": 0, "name": "person", "type": "rectangle" },
+        { "id": 1, "name": "ball", "type": "rectangle" }
+      ]
+
+spec:
+  description: Ultralytics YOLO26x (COCO) with tiled small-ball detection, GPU
+  runtime: 'python:3.11'
+  handler: main:handler
+  eventTimeout: 60s
+  env:
+    - name: MODEL_WEIGHTS
+      value: /opt/nuclio/yolo26x.pt
+    - name: IMGSZ
+      value: '1280'
+    - name: BALL_TILE
+      value: '640'
+    - name: BALL_TILE_IMGSZ
+      value: '960'
+    - name: BALL_TILE_OVERLAP
+      value: '0.25'
+    - name: MAX_BALLS
+      value: '0'
+  build:
+    image: cvat.pytorch.ultralytics.yolo26x-ball:latest-gpu
+    baseImage: ultralytics/ultralytics:8.4.174
+
+    directives:
+      preCopy:
+        - kind: WORKDIR
+          value: /opt/nuclio
+        - kind: RUN
+          value: python -c "from ultralytics import YOLO; YOLO('yolo26x.pt')"
+
+  triggers:
+    myHttpTrigger:
+      numWorkers: 1
+      kind: 'http'
+      workerAvailabilityTimeoutMilliseconds: 10000
+      attributes:
+        maxRequestBodySize: 33554432 # 32MB
+
+  resources:
+    limits:
+      nvidia.com/gpu: 1
+
+  platform:
+    attributes:
+      restartPolicy:
+        name: always
+        maximumRetryCount: 3
+      mountMode: volume
