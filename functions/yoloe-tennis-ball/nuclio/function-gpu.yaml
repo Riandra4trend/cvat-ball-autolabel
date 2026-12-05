@@ -1,0 +1,74 @@
+metadata:
+  name: pth-ultralytics-yoloe26x-tennis-ball
+  namespace: cvat
+  annotations:
+    name: YOLOE-26x Tennis Ball (tiled 4K)
+    version: 1
+    type: detector
+    framework: pytorch
+    help_message: >-
+      Open-vocabulary YOLOE-26x prompted with "tennis ball", run on 640 px tiles at native
+      resolution so 5-30 px balls in 4K frames are found. Scores are calibrated probabilities
+      (0.5 is a good threshold; lower it for more recall). Skips the burned-in BINABOLA minimap/logo.
+    # No "confidence" attribute: CVAT's lambda manager only accepts integer number attributes
+    # and crashes on the task's 0..1 step 0.001 "confidence" (see README).
+    spec: |
+      [
+        { "id": 0, "name": "tennis_ball", "type": "rectangle",
+          "attributes": [
+            { "name": "review_status", "input_type": "select", "values": ["AI refined", "needs review"] }
+          ]
+        }
+      ]
+
+spec:
+  description: YOLOE-26x tennis ball detector with tiled inference, optimized for GPU
+  runtime: 'python:3.11'
+  handler: main:handler
+  eventTimeout: 60s
+
+  build:
+    image: cvat.pth.ultralytics.yoloe26x-tennis-ball:latest-gpu
+    baseImage: python:3.11-slim
+
+    directives:
+      preCopy:
+        - kind: ENV
+          value: NVIDIA_VISIBLE_DEVICES=all NVIDIA_DRIVER_CAPABILITIES=compute,utility
+        - kind: ENV
+          value: YOLO_OFFLINE=1 YOLO_VERBOSE=False PIP_NO_CACHE_DIR=1
+        - kind: RUN
+          value: |-
+            apt-get update \
+            && apt-get install -y --no-install-recommends curl libgl1 libglib2.0-0 \
+            && rm -rf /var/lib/apt/lists/*
+        - kind: RUN
+          value: pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
+        - kind: RUN
+          value: pip install ultralytics==8.4.182 "opencv-python<5" "numpy<2.6"
+        - kind: WORKDIR
+          value: /opt/nuclio
+        - kind: RUN
+          value: |-
+            curl -fsSL -o yoloe-26x-seg.pt \
+              https://github.com/ultralytics/assets/releases/download/v8.4.0/yoloe-26x-seg.pt \
+            && echo "d08d390a08f98195f7c87807839fe4ff93a5491645fef1bc3bf0700efafdd639  yoloe-26x-seg.pt" | sha256sum -c -
+
+  triggers:
+    myHttpTrigger:
+      numWorkers: 1
+      kind: 'http'
+      workerAvailabilityTimeoutMilliseconds: 10000
+      attributes:
+        maxRequestBodySize: 33554432 # 32MB
+
+  resources:
+    limits:
+      nvidia.com/gpu: 1
+
+  platform:
+    attributes:
+      restartPolicy:
+        name: always
+        maximumRetryCount: 3
+      mountMode: volume

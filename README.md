@@ -1,6 +1,6 @@
 # CVAT ball auto-labelling integration
 
-Private integration source for running a tiled ball/person detector as a CVAT Nuclio function. `functions/yolo-ball/` contains the handler and GPU function configuration; `bakeoff/bakeoff.py` compares detection settings against locally supplied video frames.
+Private integration source for running tiled ball detectors as CVAT Nuclio functions. `functions/yolo-ball/` contains the ball/person handler and GPU function configuration; `functions/yoloe-tennis-ball/` is a YOLOE-26x tennis ball detector for 4K court footage with its own README and `deploy.sh`; `bakeoff/bakeoff.py` compares detection settings against locally supplied video frames.
 
 CVAT, Nuclio, Ultralytics, and pretrained models are third-party projects. This repository does not contain or claim authorship of the upstream CVAT application. Review their licences before commercial use or redistribution.
 
